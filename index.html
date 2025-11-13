@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script> window.FontAwesomeConfig = { autoReplaceSvg: 'nest'};</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.plot.ly/plotly-3.1.1.min.js"></script>
+    <style>
+        ::-webkit-scrollbar { display: none;}
+        .gradient-text {
+            background: linear-gradient(90deg, #F472B6, #A78BFA);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .gradient-bg {
+            background: linear-gradient(90deg, #F472B6, #A78BFA);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        manrope: ['Manrope', 'sans-serif'],
+                    },
+                    colors: {
+                        'brand-gray': '#5E6472',
+                        'brand-dark': '#212529',
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        const DB = {
+            users: JSON.parse(localStorage.getItem('bubulu_users') || '[]'),
+            raffles: JSON.parse(localStorage.getItem('bubulu_raffles') || '[]'),
+            entries: JSON.parse(localStorage.getItem('bubulu_entries') || '[]'),
+            admins: JSON.parse(localStorage.getItem('bubulu_admins') || '[]'),
+            auditLogs: JSON.parse(localStorage.getItem('bubulu_audit_logs') || '[]'),
+            
+            save() {
+                localStorage.setItem('bubulu_users', JSON.stringify(this.users));
+                localStorage.setItem('bubulu_raffles', JSON.stringify(this.raffles));
+                localStorage.setItem('bubulu_entries', JSON.stringify(this.entries));
+                localStorage.setItem('bubulu_admins', JSON.stringify(this.admins));
+                localStorage.setItem('bubulu_audit_logs', JSON.stringify(this.auditLogs));
+            }
+        };
+
+        // Initialize default admin if empty
+        if (DB.admins.length === 0) {
+            DB.admins.push({
+                id: 1,
+                email: 'admin@bubulu.com',
+                password_hash: btoa('admin123'),
+                role: 'ADMIN',
+                created_at: new Date().toISOString()
+            });
+            DB.save();
+        }
+
+        // Initialize sample raffles if empty
+        if (DB.raffles.length === 0) {
+            DB.raffles = [
+                {
+                    id: 1,
+                    title: 'Labubu Pink Dreams Edition',
+                    description: 'Exclusive collectible from the highly sought after Pink Dreams series.',
+                    image_url: 'https://leanlivingjourney.com/wp-content/uploads/2025/11/8.jpeg',
+                    price_per_entry: 0.50,
+                    retail_value: 79.99,
+                    total_entries: 100,
+                    sold_entries: 89,
+                    external_link: 'https://partner-raffle.com/draw-1',
+                    featured: true,
+                    daily_super_draw: false,
+                    status: 'PUBLISHED',
+                    start_at: new Date().toISOString(),
+                    end_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                },
+                {
+                    id: 2,
+                    title: 'Labubu Ocean Breeze Series',
+                    description: 'Beautiful Ocean Breeze collection piece.',
+                    image_url: 'https://storage.googleapis.com/uxpilot-auth.appspot.com/f274cad03a-9e4603fe417a02f0d4fa.png',
+                    price_per_entry: 0.75,
+                    retail_value: 84.99,
+                    total_entries: 250,
+                    sold_entries: 161,
+                    external_link: 'https://partner-raffle.com/draw-2',
+                    featured: false,
+                    daily_super_draw: false,
+                    status: 'PUBLISHED',
+                    start_at: new Date().toISOString(),
+                    end_at: new Date(Date.now() + 28 * 60 * 60 * 1000).toISOString(),
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                },
+                {
+                    id: 3,
+                    title: 'Labubu Galaxy Dreams',
+                    description: 'Rare Galaxy Dreams limited edition.',
+                    image_url: 'https://storage.googleapis.com/uxpilot-auth.appspot.com/b83198a4c5-9231b8c1a1d3f7b55f8a.png',
+                    price_per_entry: 1.00,
+                    retail_value: 129.99,
+                    total_entries: 50,
+                    sold_entries: 46,
+                    external_link: 'https://partner-raffle.com/draw-3',
+                    featured: true,
+                    daily_super_draw: true,
+                    status: 'PUBLISHED',
+                    start_at: new Date().toISOString(),
+                    end_at: new Date(Date.now() + 18.5 * 60 * 60 * 1000).toISOString(),
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                }
+            ];
+            DB.save();
+        }
+
+        function toUKTime(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleString('en-GB', { 
+                timeZone: 'Europe/London',
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function toUKDate(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleDateString('en-GB', { 
+                timeZone: 'Europe/London',
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric'
+            });
+        }
+
+        function getCurrentAdmin() {
+            const adminJson = sessionStorage.getItem('bubulu_current_admin');
+            return adminJson ? JSON.parse(adminJson) : null;
+        }
+
+        function adminLogin(email, password) {
+            const admin = DB.admins.find(a => a.email === email);
+            if (!admin || atob(admin.password_hash) !== password) {
+                return { success: false, error: 'Invalid credentials' };
+            }
+            sessionStorage.setItem('bubulu_current_admin', JSON.stringify(admin));
+            logAudit(admin.id, 'LOGIN', 'ADMIN', admin.id, { email });
+            return { success: true, admin };
+        }
+
+        function adminLogout() {
+            const admin = getCurrentAdmin();
+            if (admin) {
+                logAudit(admin.id, 'LOGOUT', 'ADMIN', admin.id, {});
+            }
+            sessionStorage.removeItem('bubulu_current_admin');
+            window.location.reload();
+        }
+
+        function logAudit(adminId, action, targetType, targetId, meta) {
+            DB.auditLogs.push({
+                id: DB.auditLogs.length + 1,
+                admin_id: adminId,
+                action,
+                target_type: targetType,
+                target_id: targetId,
+                meta: JSON.stringify(meta),
+                created_at: new Date().toISOString()
+            });
+            DB.save();
+        }
+
+        function uploadImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function createRaffle(data) {
+            const admin = getCurrentAdmin();
+            if (!admin) return { success: false, error: 'Unauthorized' };
+
+            const raffle = {
+                id: DB.raffles.length + 1,
+                ...data,
+                sold_entries: 0,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+
+            DB.raffles.push(raffle);
+            DB.save();
+            logAudit(admin.id, 'CREATE', 'RAFFLE', raffle.id, { title: data.title });
+            return { success: true, raffle };
+        }
+
+        function updateRaffle(id, data) {
+            const admin = getCurrentAdmin();
+            if (!admin) return { success: false, error: 'Unauthorized' };
+
+            const raffle = DB.raffles.find(r => r.id === id);
+            if (!raffle) return { success: false, error: 'Raffle not found' };
+
+            Object.assign(raffle, data, { updated_at: new Date().toISOString() });
+            DB.save();
+            logAudit(admin.id, 'UPDATE', 'RAFFLE', id, { title: raffle.title });
+            return { success: true, raffle };
+        }
+
+        function deleteRaffle(id) {
+            const admin = getCurrentAdmin();
+            if (!admin) return { success: false, error: 'Unauthorized' };
+
+            const raffle = DB.raffles.find(r => r.id === id);
+            if (!raffle) return { success: false, error: 'Raffle not found' };
+
+            const index = DB.raffles.findIndex(r => r.id === id);
+            DB.raffles.splice(index, 1);
+            DB.save();
+            logAudit(admin.id, 'DELETE', 'RAFFLE', id, { title: raffle.title });
+            return { success: true };
+        }
+
+        function getStats() {
+            const totalUsers = DB.users.length;
+            const totalRaffles = DB.raffles.length;
+            const publishedRaffles = DB.raffles.filter(r => r.status === 'PUBLISHED').length;
+            const totalRevenue = DB.entries.reduce((sum, e) => sum + e.total_cost, 0);
+            const totalEntries = DB.entries.length;
+
+            return {
+                totalUsers,
+                totalRaffles,
+                publishedRaffles,
+                totalRevenue,
+                totalEntries
+            };
+        }
+
+        function renderDashboard() {
+            const stats = getStats();
+            
+            document.getElementById('stat-users').textContent = stats.totalUsers;
+            document.getElementById('stat-raffles').textContent = stats.publishedRaffles;
+            document.getElementById('stat-revenue').textContent = `£${stats.totalRevenue.toFixed(2)}`;
+            document.getElementById('stat-entries').textContent = stats.totalEntries;
+
+            renderRafflesTable();
+            renderUsersTable();
+            renderAuditLogs();
+            renderCharts();
+        }
+
+        function renderRafflesTable() {
+            const tbody = document.getElementById('raffles-table-body');
+            tbody.innerHTML = DB.raffles.map(r => `
+                <tr class="border-b border-gray-100 hover:bg-gray-50">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <img src="${r.image_url}" class="w-12 h-12 rounded-lg object-cover">
+                            <div>
+                                <div class="font-semibold text-brand-dark">${r.title}</div>
+                                <div class="text-sm text-gray-500">ID: ${r.id}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-brand-dark">£${r.price_per_entry.toFixed(2)}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-2">
+                            <div class="flex-1 bg-gray-200 rounded-full h-2">
+                                <div class="gradient-bg h-2 rounded-full" style="width: ${(r.sold_entries / r.total_entries * 100)}%"></div>
+                            </div>
+                            <span class="text-sm text-brand-dark">${r.sold_entries}/${r.total_entries}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold ${
+                            r.status === 'PUBLISHED' ? 'bg-green-100 text-green-700' : 
+                            r.status === 'DRAFT' ? 'bg-yellow-100 text-yellow-700' : 
+                            'bg-gray-100 text-gray-700'
+                        }">${r.status}</span>
+                        ${r.featured ? '<span class="ml-2 px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">Featured</span>' : ''}
+                        ${r.daily_super_draw ? '<span class="ml-2 px-2 py-1 rounded-full text-xs font-semibold bg-pink-100 text-pink-700">Daily</span>' : ''}
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${toUKDate(r.end_at)}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex gap-2">
+                            <button onclick="editRaffle(${r.id})" class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit">
+                                <i class="fa-solid fa-edit"></i>
+                            </button>
+                            <button onclick="deleteRaffleConfirm(${r.id})" class="p-2 text-red-600 hover:bg-red-50 rounded-lg" title="Delete">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderUsersTable() {
+            const tbody = document.getElementById('users-table-body');
+            const users = DB.users.slice(0, 10);
+            tbody.innerHTML = users.length > 0 ? users.map(u => `
+                <tr class="border-b border-gray-100 hover:bg-gray-50">
+                    <td class="px-6 py-4">
+                        <div class="font-semibold text-brand-dark">${u.first_name} ${u.last_name}</div>
+                        <div class="text-sm text-gray-500">${u.email}</div>
+                    </td>
+                    <td class="px-6 py-4 text-brand-dark font-mono text-sm">${u.voucher_code}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${toUKTime(u.created_at)}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${u.register_ip}</td>
+                    <td class="px-6 py-4">
+                        <button onclick="viewUserDetails(${u.id})" class="text-blue-600 hover:underline text-sm">View Details</button>
+                    </td>
+                </tr>
+            `).join('') : '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No users registered yet</td></tr>';
+        }
+
+        function renderAuditLogs() {
+            const tbody = document.getElementById('audit-table-body');
+            const logs = DB.auditLogs.slice(-20).reverse();
+            tbody.innerHTML = logs.length > 0 ? logs.map(log => {
+                const admin = DB.admins.find(a => a.id === log.admin_id);
+                return `
+                    <tr class="border-b border-gray-100">
+                        <td class="px-6 py-4 text-sm text-gray-500">${toUKTime(log.created_at)}</td>
+                        <td class="px-6 py-4 text-sm text-brand-dark">${admin?.email || 'Unknown'}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 py-1 rounded text-xs font-semibold ${
+                                log.action === 'CREATE' ? 'bg-green-100 text-green-700' :
+                                log.action === 'UPDATE' ? 'bg-blue-100 text-blue-700' :
+                                log.action === 'DELETE' ? 'bg-red-100 text-red-700' :
+                                'bg-gray-100 text-gray-700'
+                            }">${log.action}</span>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-brand-dark">${log.target_type}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500">#${log.target_id}</td>
+                        <td class="px-6 py-4 text-xs text-gray-400 max-w-xs truncate">${log.meta}</td>
+                    </tr>
+                `;
+            }).join('') : '<tr><td colspan="6" class="px-6 py-8 text-center text-gray-500">No audit logs yet</td></tr>';
+        }
+
+        function renderCharts() {
+            try {
+                const revenueData = [{
+                    x: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    y: [450, 620, 580, 720, 890, 1200, 980],
+                    type: 'scatter',
+                    mode: 'lines',
+                    fill: 'tozeroy',
+                    line: { color: '#A78BFA', width: 3 },
+                    fillcolor: 'rgba(167, 139, 250, 0.1)'
+                }];
+
+                const revenueLayout = {
+                    title: { text: 'Weekly Revenue', font: { size: 16 } },
+                    xaxis: { title: 'Day' },
+                    yaxis: { title: 'Revenue (£)' },
+                    margin: { t: 60, r: 20, b: 60, l: 60 },
+                    plot_bgcolor: '#ffffff',
+                    paper_bgcolor: '#ffffff'
+                };
+
+                Plotly.newPlot('revenue-chart', revenueData, revenueLayout, {responsive: true, displayModeBar: false});
+
+                const entriesData = [{
+                    labels: ['Labubu Pink Dreams', 'Ocean Breeze', 'Galaxy Dreams', 'Other'],
+                    values: [89, 161, 46, 124],
+                    type: 'pie',
+                    marker: {
+                        colors: ['#F472B6', '#A78BFA', '#38BDF8', '#34D399']
+                    }
+                }];
+
+                const entriesLayout = {
+                    title: { text: 'Entries by Raffle', font: { size: 16 } },
+                    margin: { t: 60, r: 20, b: 20, l: 20 },
+                    plot_bgcolor: '#ffffff',
+                    paper_bgcolor: '#ffffff',
+                    showlegend: true
+                };
+
+                Plotly.newPlot('entries-chart', entriesData, entriesLayout, {responsive: true, displayModeBar: false});
+            } catch(e) {
+                console.error('Chart rendering error:', e);
+            }
+        }
+
+        function showCreateRaffleModal() {
+            const modal = document.createElement('div');
+            modal.id = 'create-raffle-modal';
+            modal.className = 'fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-8 max-h-[90vh] overflow-y-auto">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-2xl font-bold text-brand-dark">Create New Raffle</h3>
+                        <button onclick="closeModal('create-raffle-modal')" class="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center">
+                            <i class="fa-solid fa-times text-gray-600"></i>
+                        </button>
+                    </div>
+                    <form id="create-raffle-form" class="space-y-4">
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">Title *</label>
+                            <input type="text" name="title" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">Description *</label>
+                            <textarea name="description" required rows="3" class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none"></textarea>
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">Image Upload *</label>
+                            <input type="file" id="raffle-image-upload" accept="image/*" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            <input type="hidden" name="image_url" id="raffle-image-url">
+                            <div id="image-preview" class="mt-2 hidden">
+                                <img id="preview-img" class="w-32 h-32 object-cover rounded-lg">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Price per Entry (£) *</label>
+                                <input type="number" name="price_per_entry" step="0.01" min="0.01" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Retail Value (£) *</label>
+                                <input type="number" name="retail_value" step="0.01" min="0.01" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Total Entries *</label>
+                                <input type="number" name="total_entries" min="1" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Status *</label>
+                                <select name="status" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                                    <option value="DRAFT">Draft</option>
+                                    <option value="PUBLISHED">Published</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Start Date & Time (UK) *</label>
+                                <input type="datetime-local" name="start_at" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">End Date & Time (UK) *</label>
+                                <input type="datetime-local" name="end_at" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">External Raffle Link *</label>
+                            <input type="url" name="external_link" placeholder="https://partner-raffle.com/draw-123" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                        </div>
+                        <div class="flex gap-4">
+                            <label class="flex items-center gap-2">
+                                <input type="checkbox" name="featured" class="w-4 h-4 text-purple-600 rounded">
+                                <span class="text-sm text-gray-600">Featured</span>
+                            </label>
+                            <label class="flex items-center gap-2">
+                                <input type="checkbox" name="daily_super_draw" class="w-4 h-4 text-purple-600 rounded">
+                                <span class="text-sm text-gray-600">Daily Super Draw</span>
+                            </label>
+                        </div>
+                        <button type="submit" class="w-full py-3 rounded-lg text-white font-bold gradient-bg hover:scale-105 transform transition-transform">
+                            Create Raffle
+                        </button>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('raffle-image-upload').addEventListener('change', async function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const imageUrl = await uploadImage(file);
+                    document.getElementById('raffle-image-url').value = imageUrl;
+                    document.getElementById('preview-img').src = imageUrl;
+                    document.getElementById('image-preview').classList.remove('hidden');
+                }
+            });
+
+            document.getElementById('create-raffle-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const data = {
+                    title: formData.get('title'),
+                    description: formData.get('description'),
+                    image_url: formData.get('image_url'),
+                    price_per_entry: parseFloat(formData.get('price_per_entry')),
+                    retail_value: parseFloat(formData.get('retail_value')),
+                    total_entries: parseInt(formData.get('total_entries')),
+                    external_link: formData.get('external_link'),
+                    featured: formData.get('featured') === 'on',
+                    daily_super_draw: formData.get('daily_super_draw') === 'on',
+                    status: formData.get('status'),
+                    start_at: new Date(formData.get('start_at')).toISOString(),
+                    end_at: new Date(formData.get('end_at')).toISOString()
+                };
+
+                const result = createRaffle(data);
+                if (result.success) {
+                    closeModal('create-raffle-modal');
+                    renderDashboard();
+                    alert('✓ Raffle created successfully!');
+                } else {
+                    alert('✗ Error: ' + result.error);
+                }
+            });
+        }
+
+        function editRaffle(id) {
+            const raffle = DB.raffles.find(r => r.id === id);
+            if (!raffle) return;
+
+            const startDate = new Date(raffle.start_at);
+            const endDate = new Date(raffle.end_at);
+            const startLocal = new Date(startDate.getTime() - startDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            const endLocal = new Date(endDate.getTime() - endDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+            const modal = document.createElement('div');
+            modal.id = 'edit-raffle-modal';
+            modal.className = 'fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-8 max-h-[90vh] overflow-y-auto">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-2xl font-bold text-brand-dark">Edit Raffle</h3>
+                        <button onclick="closeModal('edit-raffle-modal')" class="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center">
+                            <i class="fa-solid fa-times text-gray-600"></i>
+                        </button>
+                    </div>
+                    <form id="edit-raffle-form" class="space-y-4">
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">Title *</label>
+                            <input type="text" name="title" value="${raffle.title}" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">Description *</label>
+                            <textarea name="description" required rows="3" class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">${raffle.description}</textarea>
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">Image Upload (Leave empty to keep current)</label>
+                            <input type="file" id="edit-raffle-image-upload" accept="image/*" class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            <input type="hidden" name="image_url" id="edit-raffle-image-url" value="${raffle.image_url}">
+                            <div class="mt-2">
+                                <img id="edit-preview-img" src="${raffle.image_url}" class="w-32 h-32 object-cover rounded-lg">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Price per Entry (£) *</label>
+                                <input type="number" name="price_per_entry" value="${raffle.price_per_entry}" step="0.01" min="0.01" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Retail Value (£) *</label>
+                                <input type="number" name="retail_value" value="${raffle.retail_value}" step="0.01" min="0.01" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Total Entries *</label>
+                                <input type="number" name="total_entries" value="${raffle.total_entries}" min="1" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Status *</label>
+                                <select name="status" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                                    <option value="DRAFT" ${raffle.status === 'DRAFT' ? 'selected' : ''}>Draft</option>
+                                    <option value="PUBLISHED" ${raffle.status === 'PUBLISHED' ? 'selected' : ''}>Published</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">Start Date & Time (UK) *</label>
+                                <input type="datetime-local" name="start_at" value="${startLocal}" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-sm font-semibold text-gray-600">End Date & Time (UK) *</label>
+                                <input type="datetime-local" name="end_at" value="${endLocal}" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-gray-600">External Raffle Link *</label>
+                            <input type="url" name="external_link" value="${raffle.external_link}" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                        </div>
+                        <div class="flex gap-4">
+                            <label class="flex items-center gap-2">
+                                <input type="checkbox" name="featured" ${raffle.featured ? 'checked' : ''} class="w-4 h-4 text-purple-600 rounded">
+                                <span class="text-sm text-gray-600">Featured</span>
+                            </label>
+                            <label class="flex items-center gap-2">
+                                <input type="checkbox" name="daily_super_draw" ${raffle.daily_super_draw ? 'checked' : ''} class="w-4 h-4 text-purple-600 rounded">
+                                <span class="text-sm text-gray-600">Daily Super Draw</span>
+                            </label>
+                        </div>
+                        <button type="submit" class="w-full py-3 rounded-lg text-white font-bold gradient-bg hover:scale-105 transform transition-transform">
+                            Update Raffle
+                        </button>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('edit-raffle-image-upload').addEventListener('change', async function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const imageUrl = await uploadImage(file);
+                    document.getElementById('edit-raffle-image-url').value = imageUrl;
+                    document.getElementById('edit-preview-img').src = imageUrl;
+                }
+            });
+
+            document.getElementById('edit-raffle-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const data = {
+                    title: formData.get('title'),
+                    description: formData.get('description'),
+                    image_url: formData.get('image_url'),
+                    price_per_entry: parseFloat(formData.get('price_per_entry')),
+                    retail_value: parseFloat(formData.get('retail_value')),
+                    total_entries: parseInt(formData.get('total_entries')),
+                    external_link: formData.get('external_link'),
+                    featured: formData.get('featured') === 'on',
+                    daily_super_draw: formData.get('daily_super_draw') === 'on',
+                    status: formData.get('status'),
+                    start_at: new Date(formData.get('start_at')).toISOString(),
+                    end_at: new Date(formData.get('end_at')).toISOString()
+                };
+
+                const result = updateRaffle(id, data);
+                if (result.success) {
+                    closeModal('edit-raffle-modal');
+                    renderDashboard();
+                    alert('✓ Raffle updated successfully!');
+                } else {
+                    alert('✗ Error: ' + result.error);
+                }
+            });
+        }
+
+        function deleteRaffleConfirm(id) {
+            const raffle = DB.raffles.find(r => r.id === id);
+            if (!raffle) return;
+
+            if (confirm(`Are you sure you want to delete "${raffle.title}"?\n\nThis action cannot be undone.`)) {
+                const result = deleteRaffle(id);
+                if (result.success) {
+                    renderDashboard();
+                    alert('✓ Raffle deleted successfully!');
+                } else {
+                    alert('✗ Error: ' + result.error);
+                }
+            }
+        }
+
+        function viewUserDetails(id) {
+            const user = DB.users.find(u => u.id === id);
+            if (!user) return;
+
+            const userEntries = DB.entries.filter(e => e.user_id === id);
+            
+            const modal = document.createElement('div');
+            modal.id = 'user-details-modal';
+            modal.className = 'fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-8">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-2xl font-bold text-brand-dark">User Details</h3>
+                        <button onclick="closeModal('user-details-modal')" class="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center">
+                            <i class="fa-solid fa-times text-gray-600"></i>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-500">Name</p>
+                                <p class="font-semibold text-brand-dark">${user.first_name} ${user.last_name}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Email</p>
+                                <p class="font-semibold text-brand-dark">${user.email}</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-500">Voucher Code</p>
+                                <p class="font-mono font-bold text-purple-600 text-lg">${user.voucher_code}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Mobile</p>
+                                <p class="font-semibold text-brand-dark">${user.mobile}</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-500">Date of Birth</p>
+                                <p class="font-semibold text-brand-dark">${user.dob}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Total Entries</p>
+                                <p class="font-semibold text-brand-dark">${userEntries.length}</p>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">Address</p>
+                            <p class="font-semibold text-brand-dark">${user.address1}${user.address2 ? ', ' + user.address2 : ''}</p>
+                            <p class="font-semibold text-brand-dark">${user.town}, ${user.postcode}</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-500">Registered</p>
+                                <p class="font-semibold text-brand-dark">${toUKTime(user.created_at)}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">IP Address</p>
+                                <p class="font-semibold text-brand-dark">${user.register_ip}</p>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">Terms Accepted</p>
+                            <p class="font-semibold text-brand-dark">${toUKTime(user.accepted_terms_at)}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) modal.remove();
+        }
+
+        function showSection(section) {
+            const sections = ['overview', 'raffles', 'users', 'audit'];
+            const titles = {
+                'overview': 'Dashboard Overview',
+                'raffles': 'Raffles Management',
+                'users': 'Users Management',
+                'audit': 'Audit Logs'
+            };
+
+            sections.forEach(s => {
+                const element = document.getElementById(`section-${s}`);
+                if (element) {
+                    element.classList.add('hidden');
+                }
+            });
+
+            const targetSection = document.getElementById(`section-${section}`);
+            if (targetSection) {
+                targetSection.classList.remove('hidden');
+            }
+
+            document.getElementById('section-title').textContent = titles[section];
+
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('bg-purple-50', 'text-purple-600', 'font-semibold');
+                link.classList.add('text-gray-600');
+            });
+
+            const activeLink = document.querySelector(`a[href="#${section}"]`);
+            if (activeLink) {
+                activeLink.classList.remove('text-gray-600');
+                activeLink.classList.add('bg-purple-50', 'text-purple-600', 'font-semibold');
+            }
+
+            if (section === 'overview') {
+                setTimeout(() => renderCharts(), 100);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const admin = getCurrentAdmin();
+            
+            if (!admin) {
+                document.getElementById('login-screen').classList.remove('hidden');
+                document.getElementById('admin-dashboard').classList.add('hidden');
+            } else {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('admin-dashboard').classList.remove('hidden');
+                document.getElementById('admin-name').textContent = admin.email;
+                renderDashboard();
+                showSection('overview');
+            }
+
+            document.getElementById('admin-login-form')?.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const email = document.getElementById('admin-email').value;
+                const password = document.getElementById('admin-password').value;
+                
+                const result = adminLogin(email, password);
+                if (result.success) {
+                    window.location.reload();
+                } else {
+                    alert('✗ ' + result.error);
+                }
+            });
+        });
+    </script>
+</head>
+<body class="bg-gray-50 font-manrope">
+
+    <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8">
+            <div class="text-center mb-8">
+
+                <img src="https://leanlivingjourney.com/wp-content/uploads/2025/11/54C3EF93-A719-4537-910C-87EF379EF1AC.png" width="150px;" height="150px;">                
+                
+                <!-- <h1 class="text-4xl font-extrabold gradient-text mb-2">BUBULU</h1> -->
+                <h2 class="text-2xl font-bold text-brand-dark mb-2">Admin Portal</h2>
+                <p class="text-brand-gray">Sign in to manage raffles and users</p>
+            </div>
+            <form id="admin-login-form" class="space-y-4">
+                <div>
+                    <label class="text-sm font-semibold text-gray-600">Email Address</label>
+                    <input id="admin-email" type="email" value="admin@bubulu.com" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                </div>
+                <div>
+                    <label class="text-sm font-semibold text-gray-600">Password</label>
+                    <input id="admin-password" type="password" value="admin123" required class="w-full mt-1 p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-400 outline-none">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-lg text-white font-bold gradient-bg hover:scale-105 transform transition-transform">
+                    Sign In
+                </button>
+            </form>
+            <p class="text-xs text-gray-400 text-center mt-6">Default: admin@bubulu.com / admin123</p>
+        </div>
+    </div>
+
+    <div id="admin-dashboard" class="hidden">
+        <div class="flex h-screen">
+            <aside class="w-64 bg-white border-r border-gray-200">
+                <div class="p-6">
+                    <img src="https://leanlivingjourney.com/wp-content/uploads/2025/11/54C3EF93-A719-4537-910C-87EF379EF1AC.png" width="150px;" height="150px;">
+                    <!-- <h1 class="text-2xl font-extrabold gradient-text">BUBULU</h1> -->
+                    <p class="text-xs text-gray-500 mt-1">Admin Dashboard</p>
+                </div>
+                <nav class="px-4 space-y-1">
+                    <a href="#overview" onclick="showSection('overview'); return false;" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg bg-purple-50 text-purple-600 font-semibold">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>Overview</span>
+                    </a>
+                    <a href="#raffles" onclick="showSection('raffles'); return false;" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-600 hover:bg-gray-50">
+                        <i class="fa-solid fa-ticket"></i>
+                        <span>Raffles</span>
+                    </a>
+                    <a href="#users" onclick="showSection('users'); return false;" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-600 hover:bg-gray-50">
+                        <i class="fa-solid fa-users"></i>
+                        <span>Users</span>
+                    </a>
+                    <a href="#audit" onclick="showSection('audit'); return false;" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-600 hover:bg-gray-50">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                        <span>Audit Logs</span>
+                    </a>
+                </nav>
+            </aside>
+
+            <main class="flex-1 overflow-y-auto">
+                <header class="bg-white border-b border-gray-200 px-8 py-4">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-brand-dark" id="section-title">Dashboard Overview</h2>
+                        <div class="flex items-center gap-4">
+                            <span class="text-sm text-gray-600">Welcome, <strong id="admin-name"></strong></span>
+                            <button onclick="adminLogout()" class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">
+                                <i class="fa-solid fa-sign-out-alt mr-2"></i>Logout
+                            </button>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="p-8">
+                    <div id="section-overview">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                            <div class="bg-white rounded-xl p-6 border border-gray-200">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div class="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
+                                        <i class="fa-solid fa-users text-xl text-blue-600"></i>
+                                    </div>
+                                </div>
+                                <p class="text-3xl font-bold text-brand-dark" id="stat-users">0</p>
+                                <p class="text-sm text-gray-500 mt-1">Total Users</p>
+                            </div>
+
+                            <div class="bg-white rounded-xl p-6 border border-gray-200">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div class="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center">
+                                        <i class="fa-solid fa-ticket text-xl text-purple-600"></i>
+                                    </div>
+                                </div>
+                                <p class="text-3xl font-bold text-brand-dark" id="stat-raffles">0</p>
+                                <p class="text-sm text-gray-500 mt-1">Active Raffles</p>
+                            </div>
+
+                            <div class="bg-white rounded-xl p-6 border border-gray-200">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div class="w-12 h-12 rounded-lg bg-green-100 flex items-center justify-center">
+                                        <i class="fa-solid fa-sterling-sign text-xl text-green-600"></i>
+                                    </div>
+                                </div>
+                                <p class="text-3xl font-bold text-brand-dark" id="stat-revenue">£0.00</p>
+                                <p class="text-sm text-gray-500 mt-1">Total Revenue</p>
+                            </div>
+
+                            <div class="bg-white rounded-xl p-6 border border-gray-200">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div class="w-12 h-12 rounded-lg bg-pink-100 flex items-center justify-center">
+                                        <i class="fa-solid fa-chart-simple text-xl text-pink-600"></i>
+                                    </div>
+                                </div>
+                                <p class="text-3xl font-bold text-brand-dark" id="stat-entries">0</p>
+                                <p class="text-sm text-gray-500 mt-1">Total Entries</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                            <div class="bg-white rounded-xl p-6 border border-gray-200">
+                                <div id="revenue-chart" style="height: 300px;"></div>
+                            </div>
+                            <div class="bg-white rounded-xl p-6 border border-gray-200">
+                                <div id="entries-chart" style="height: 300px;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="section-raffles" class="hidden">
+                        <div class="bg-white rounded-xl border border-gray-200">
+                            <div class="flex justify-between items-center p-6 border-b border-gray-200">
+                                <h3 class="text-xl font-bold text-brand-dark">Raffles Management</h3>
+                                <button onclick="showCreateRaffleModal()" class="px-4 py-2 rounded-lg text-white font-semibold gradient-bg hover:scale-105 transform transition-transform">
+                                    <i class="fa-solid fa-plus mr-2"></i>Create Raffle
+                                </button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Raffle</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Price</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Entries</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Status</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">End Date</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="raffles-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="section-users" class="hidden">
+                        <div class="bg-white rounded-xl border border-gray-200">
+                            <div class="p-6 border-b border-gray-200">
+                                <h3 class="text-xl font-bold text-brand-dark">All Users</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">User</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Voucher Code</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Registered</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">IP Address</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="users-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="section-audit" class="hidden">
+                        <div class="bg-white rounded-xl border border-gray-200">
+                            <div class="p-6 border-b border-gray-200">
+                                <h3 class="text-xl font-bold text-brand-dark">Audit Logs</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Timestamp</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Admin</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Action</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Target Type</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Target ID</th>
+                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Details</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="audit-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+</body>
+</html>
